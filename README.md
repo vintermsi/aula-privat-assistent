@@ -17,8 +17,8 @@
 ### Det skal du have klar
 
 - ☐ En computer med **Windows** eller **Mac**
-- ☐ **Claude-appen** på computeren. Hent den på [claude.ai/download](https://claude.ai/download), installer den, og log ind
-- ☐ **MitID-appen** på din telefon
+- ☐ **Claude-appen** på computeren. Hent den på [claude.ai/download](https://claude.ai/download), installer den, og log ind. Har du den ikke endnu, hjælper guiden dig
+- ☐ **MitID-appen** på din telefon (eller en MitID-kodeviser)
 - ☐ Dit **MitID-brugernavn**. Det er det, du skriver, når du logger ind med MitID. Du kan finde det på [mitid.dk](https://mitid.dk)
 
 ### På Windows
@@ -40,7 +40,7 @@ Programmet installerer sig selv. Det tager 1-3 minutter første gang. Lad vindue
 Din browser åbner en side, der tager dig igennem fem korte trin:
 1. Velkommen
 2. Vælg, hvad Claude må se
-3. Log ind med MitID (scan QR-koden med MitID-appen)
+3. Log ind med MitID (scan QR-koden med MitID-appen, eller brug kodeviser)
 4. Genstart Claude med ét klik
 5. Prøv det!
 
@@ -87,11 +87,18 @@ Skriv til Claude, som du plejer. Claude henter selv oplysningerne fra Aula, når
 
 **Første gang** spørger Claude, om den må bruge Aula. Tryk **Tillad**.
 
-**Bliver du logget ud?** Så skriv **"log mig ind på Aula"** til Claude. Der åbner en side i din browser, hvor du scanner QR-koden igen.
+**Bliver du logget ud?** Så skriv **"log mig ind på Aula"** til Claude. Der åbner en side i din browser, hvor du logger ind igen. På Windows kan du også bruge Start-menuen: **Aula Privat Assistent → Log ind på Aula**.
 
 ---
 
 ## Hvis noget går galt
+
+<details>
+<summary><b>Der står "irm" is not recognized (eller "'irm' genkendes ikke")</b></summary>
+
+Så er du i **Kommandoprompt** og ikke i PowerShell. Luk vinduet, tryk på **Windows-tasten**, skriv `PowerShell`, og tryk **Enter**. Indsæt så linjen igen.
+
+</details>
 
 <details>
 <summary><b>Der sker ingenting, når jeg har indsat linjen</b></summary>
@@ -111,6 +118,7 @@ I vinduet står en adresse, der starter med `http://127.0.0.1:`. Kopiér den ind
 <summary><b>Login med MitID virker ikke</b></summary>
 
 - Tjek, at du har skrevet dit **MitID-brugernavn** og ikke dit Aula-navn.
+- Bruger du **kodeviser**, så vælg "Kodeviser" på login-siden. Tryk på knappen på kodeviseren for en ny kode, hvis koden bliver afvist.
 - Hold telefonen **stille** foran QR-koden. Koden skifter mellem to halvdele, og appen skal se dem begge.
 - Bruger du **VPN**, eller er du i **udlandet**? Så kan login blive stoppet. Prøv fra en almindelig dansk forbindelse.
 - Tryk **Log ind** igen på siden. Du kan prøve så mange gange, du vil.
@@ -131,7 +139,7 @@ Det er ikke sikkert, at lokale værktøjer virker på Claudes gratisplan.
 <details>
 <summary><b>Claude siger, at jeg ikke er logget ind</b></summary>
 
-Skriv **"log mig ind på Aula"** til Claude, eller dobbeltklik på **`log-ind.cmd`** i mappen `%LOCALAPPDATA%\AulaPrivatAssistent` (Mac: `log-ind.command` i `~/Library/Application Support/AulaPrivatAssistent`).
+Skriv **"log mig ind på Aula"** til Claude, eller vælg **Log ind på Aula** i Start-menuen under *Aula Privat Assistent*. Du kan også dobbeltklikke på **`log-ind.cmd`** i mappen `%LOCALAPPDATA%\AulaPrivatAssistent` (Mac: `log-ind.command` i `~/Library/Application Support/AulaPrivatAssistent`).
 
 </details>
 
@@ -187,12 +195,14 @@ Filteret er ikke en anonymisering, og det kan ikke garantere, at alt bliver fang
 
 ## Fjern det hele
 
-Dobbeltklik på **`frakobl.cmd`** i mappen `%LOCALAPPDATA%\AulaPrivatAssistent`. På Mac dobbeltklikker du på `frakobl.command` i `~/Library/Application Support/AulaPrivatAssistent`.
+**Windows:** Åbn Start-menuen, find **Aula Privat Assistent**, og vælg **Fjern Aula Privat Assistent**. (Eller dobbeltklik på `frakobl.cmd` i mappen `%LOCALAPPDATA%\AulaPrivatAssistent`.)
+
+**Mac:** Dobbeltklik på `frakobl.command` i `~/Library/Application Support/AulaPrivatAssistent`.
 
 Den lukker Claude et øjeblik og fjerner:
 - Aula fra Claude-appen (der gemmes en sikkerhedskopi af Claudes opsætning)
 - dit login og dine indstillinger
-- selve programmet
+- selve programmet og genvejene i Start-menuen
 
 Bagefter åbner den Claude igen.
 
@@ -220,7 +230,7 @@ Bagefter åbner den Claude igen.
 
 **Udvikling:** `uv sync` og `uv run pytest`
 
-**Status:** Version 1.1. Testene kører med en simuleret MitID, fordi et rigtigt login ikke kan testes automatisk. Meld gerne tilbage, om det virker for dig.
+**Testet:** 70+ automatiske tests med en simuleret MitID (også kodeviser), gennemløb af installation og frakobling, MCP-protokolversioner fra 2024-11-05 til 2025-11-25, og at alle pakker findes færdigbyggede til Windows (x64 og ARM), Mac (Intel og Apple Silicon) og Linux. Et rigtigt MitID-login kan ikke testes automatisk, så meld gerne tilbage, om det virker for dig.
 
 </details>
 

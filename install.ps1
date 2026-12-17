@@ -53,6 +53,21 @@
             Write-Host '  [OK] uv er installeret'
         }
 
+        # En meget gammel uv kan ikke læse pakkelisten. Prøv at opdatere den.
+        $ErrorActionPreference = 'Continue'
+        $ver = "$(& $uv --version)"
+        if ($ver -match 'uv 0\.([0-8])\.') {
+            Write-Host '  Opdaterer uv ...'
+            & $uv self update *> $null
+            $ver = "$(& $uv --version)"
+            if ($ver -match 'uv 0\.([0-8])\.') {
+                Write-Host '  Din version af uv er for gammel. Skriv dette, og prøv så igen:' -ForegroundColor Red
+                Write-Host '    uv self update'
+                return
+            }
+        }
+        $ErrorActionPreference = 'Stop'
+
         Write-Host '  Henter Aula Privat Assistent ...'
         New-Item -ItemType Directory -Path $tmp | Out-Null
         $zip = Join-Path $tmp 'aula-privat.zip'

@@ -24,6 +24,7 @@ from .storage import ProtectedFileTokenStorage
 SKIP_DIRS = {".venv", ".git", ".github", "data", "tests", "__pycache__", ".pytest_cache", ".ruff_cache"}
 COPY_IGNORE = shutil.ignore_patterns(*SKIP_DIRS, "*.pyc", "*.tmp")
 IS_WINDOWS = sys.platform == "win32"
+REPO_URL = "https://github.com/vintermsi/aula-privat-assistent"
 SCRIPT_EXT = ".cmd" if IS_WINDOWS else ".command"
 
 
@@ -90,6 +91,46 @@ def _pause(prompt: str) -> None:
         pass
 
 
+def start_menu_dir() -> Path:
+    appdata = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+    return Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Aula Privat Assistent"
+
+
+def create_shortcuts(home: Path) -> bool:
+    """Læg genveje i Windows' Start-menu, så man let kan logge ind eller fjerne det hele."""
+    if not IS_WINDOWS:
+        return False
+    from .restart import _powershell
+
+    folder = start_menu_dir()
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        url_file = folder / "Vejledning.url"
+        url_file.write_text(f"[InternetShortcut]\nURL={REPO_URL}#readme\n", encoding="utf-8")
+    except OSError:
+        return False
+
+    def q(value: Path | str) -> str:
+        return "'" + str(value).replace("'", "''") + "'"
+
+    links = [
+        ("Log ind på Aula", home / "log-ind.cmd"),
+        ("Fjern Aula Privat Assistent", home / "frakobl.cmd"),
+    ]
+    script = "$s = New-Object -ComObject WScript.Shell; " + "; ".join(
+        f"$l = $s.CreateShortcut({q(folder / (name + '.lnk'))}); $l.TargetPath = {q(target)}; "
+        f"$l.WorkingDirectory = {q(home)}; $l.Save()"
+        for name, target in links
+    )
+    _powershell(script)
+    return all((folder / f"{name}.lnk").exists() for name, _ in links)
+
+
+def remove_shortcuts() -> None:
+    if IS_WINDOWS:
+        shutil.rmtree(start_menu_dir(), ignore_errors=True)
+
+
 def run_install(
     source: Path | None = None,
     *,
@@ -116,8 +157,14 @@ def run_install(
     _say(" 2. Din browser åbner en guide, der tager dig gennem resten:")
     _say("    hvad Claude må se, login med MitID og start af Claude.")
     _say()
-    _say("Du skal bruge: Claude-appen på computeren og MitID-appen på telefonen.")
+    _say("Du skal bruge: Claude-appen på computeren og MitID-appen på telefonen")
+    _say("(eller en MitID-kodeviser).")
     _say()
+    claude_installed = restart.is_installed() if restart.supported() else True
+    if not claude_installed:
+        _say("Bemærk: Claude-appen ser ikke ud til at være installeret endnu.")
+        _say("Det er helt i orden. Guiden hjælper dig med at hente den.")
+        _say()
     if not yes:
         _pause("Tryk Enter for at starte (eller luk vinduet for at stoppe).")
 
@@ -172,6 +219,8 @@ def run_install(
             restart.start()
         return 1
     _ok("Aula er tilføjet til Claude-appen (en sikkerhedskopi af opsætningen er gemt)")
+    if create_shortcuts(home):
+        _ok("Genveje er lagt i Start-menuen under 'Aula Privat Assistent'")
 
     # --- Trin 2 -----------------------------------------------------------------------
     if skip_login:
@@ -188,6 +237,7 @@ def run_install(
             run_page(
                 "guide",
                 restart_claude=restart.restart if restart.supported() else None,
+                claude_installed=restart.is_installed if restart.supported() else None,
                 open_browser=open_browser,
             )
         )
@@ -270,6 +320,9 @@ def run_uninstall(*, yes: bool = False) -> int:
     ProtectedFileTokenStorage(token_file()).clear_sync()
     settings_file().unlink(missing_ok=True)
     _ok("Dit gemte Aula-login og dine indstillinger er slettet")
+    if IS_WINDOWS and start_menu_dir().exists():
+        remove_shortcuts()
+        _ok("Genvejene i Start-menuen er fjernet")
 
     if legacy.exists():
         shutil.rmtree(legacy, ignore_errors=True)

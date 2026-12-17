@@ -42,6 +42,27 @@ def is_running() -> bool:
     return False
 
 
+def is_installed() -> bool:
+    """Er Claude-appen installeret på computeren? (Bedste gæt.)"""
+    if is_running():
+        return True
+    if IS_MAC:
+        apps = (Path("/Applications/Claude.app"), Path.home() / "Applications" / "Claude.app")
+        return any(p.exists() for p in apps)
+    if IS_WINDOWS:
+        import os
+
+        local = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        if (local / "AnthropicClaude").is_dir():
+            return True
+        found = _powershell(
+            "if (Get-StartApps | Where-Object { $_.Name -eq 'Claude' }) { 'ja' } "
+            "elseif (Get-AppxPackage -Name '*Claude*' -ErrorAction SilentlyContinue) { 'ja' }"
+        )
+        return found.strip() == "ja"
+    return False
+
+
 def _windows_exe() -> str:
     return _powershell(
         "(Get-Process -Name Claude -ErrorAction SilentlyContinue | "

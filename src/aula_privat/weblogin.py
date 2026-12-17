@@ -18,7 +18,13 @@ import sys
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from aula.auth.exceptions import PrivateOrganisationError
+from aula.auth.exceptions import (
+    MitIDTimeoutError,
+    PasswordInvalidError,
+    PrivateOrganisationError,
+    SecurityCheckError,
+    TokenInvalidError,
+)
 from aula.auth_flow import authenticate_and_create_client
 
 from .paths import token_file
@@ -35,6 +41,7 @@ STATE_TEXT = {
     "kode": "Skriv koden i MitID-appen",
     "godkend": "Godkend login i MitID-appen",
     "identitet": "Vælg identitet",
+    "kodeviser": "Skriv koden fra kodeviseren og din adgangskode",
     "faerdig": "Du er logget ind",
     "fejl": "Login lykkedes ikke",
     "udloebet": "Siden er lukket",
@@ -83,6 +90,18 @@ def open_url(url: str) -> bool:
 
 
 def friendly_error(error: BaseException) -> str:
+    cause = error.__cause__
+    if isinstance(cause, TokenInvalidError):
+        return "Koden fra kodeviseren blev afvist. Tryk på knappen på kodeviseren for en ny kode, og prøv igen."
+    if isinstance(cause, PasswordInvalidError):
+        return "MitID afviste adgangskoden. Tjek den, og prøv igen."
+    if isinstance(cause, MitIDTimeoutError):
+        return "Login tog for lang tid. Prøv igen, og godkend i MitID-appen inden for et par minutter."
+    if isinstance(cause, SecurityCheckError):
+        return (
+            "Login blev stoppet, fordi din internetforbindelse ikke ser dansk ud (fx VPN eller "
+            "udlandet). Slå en eventuel VPN fra, og prøv igen."
+        )
     text = str(error)
     lowered = text.lower()
     if "danish ip" in lowered or "security-check" in lowered or "security check" in lowered:
@@ -110,6 +129,7 @@ class LocalPage:
         mode: str = "login",
         on_login: Callable[[], Awaitable[None] | None] | None = None,
         restart_claude: Callable[[], tuple[bool, str]] | None = None,
+        claude_installed: Callable[[], bool] | None = None,
         timeout: float = TIMEOUT_SECONDS,
     ) -> None:
         if mode not in {"guide", "login"}:
@@ -132,6 +152,10 @@ class LocalPage:
         self._finished = asyncio.Event()
         self._on_login = on_login
         self._restart_claude = restart_claude
+        self._claude_installed = claude_installed
+        self.claude_installed: bool | None = None
+        self._digits_future: asyncio.Future[str] | None = None
+        self._password: str | None = None
         self._timeout = timeout
 
     # --- livscyklus -----------------------------------------------------------------
@@ -148,7 +172,15 @@ class LocalPage:
         self._server = await asyncio.start_server(self._handle, "127.0.0.1", 0)
         self.port = self._server.sockets[0].getsockname()[1]
         self._watchdog = asyncio.get_running_loop().create_task(self._expire())
+        await self.check_claude()
         return self.url
+
+    async def check_claude(self) -> None:
+        if self._claude_installed is not None:
+            try:
+                self.claude_installed = await asyncio.to_thread(self._claude_installed)
+            except Exception:  # noqa: BLE001
+                self.claude_installed = None
 
     async def _expire(self) -> None:
         await asyncio.sleep(self._timeout)
@@ -187,14 +219,17 @@ class LocalPage:
             "beskeder": settings.beskeder,
             "logget_ind": ProtectedFileTokenStorage(token_file()).exists(),
             "kan_genstarte_claude": self._restart_claude is not None,
+            "claude_installeret": self.claude_installed,
+            "metode": settings.mitid_metode,
             "platform": "mac" if sys.platform == "darwin" else "windows",
         }
 
     # --- selve login ------------------------------------------------------------------
 
-    def begin(self, username: str) -> str | None:
+    def begin(self, username: str, method: str = "app") -> str | None:
         """Start login. Returnerer en fejltekst, hvis det ikke kan startes."""
         username = (username or "").strip()
+        method = "kodeviser" if method == "kodeviser" else "app"
         if not username:
             return "Skriv dit MitID-brugernavn."
         if len(username) > 100:
@@ -203,7 +238,9 @@ class LocalPage:
             return None
         settings = load_settings()
         settings.mitid_username = username
+        settings.mitid_metode = method
         save_settings(settings)
+        self._password = None
         self.state, self.message, self.qr, self.otp = "starter", "", [], None
         self.identities, self.children = [], []
         self._task = asyncio.get_running_loop().create_task(self._run(settings))
@@ -216,6 +253,19 @@ class LocalPage:
         if not 0 <= index < len(self.identities):
             return "Ugyldigt valg."
         future.set_result(index)
+        return None
+
+    def submit_code_display(self, code: str, password: str) -> str | None:
+        future = self._digits_future
+        if future is None or future.done():
+            return "Login venter ikke på en kode lige nu. Tryk Log ind igen."
+        code = "".join(ch for ch in str(code) if ch.isdigit())
+        if len(code) != 6:
+            return "Koden fra kodeviseren skal være 6 cifre."
+        if not password:
+            return "Skriv din MitID-adgangskode."
+        self._password = str(password)
+        future.set_result(code)
         return None
 
     async def _run(self, settings: Settings) -> None:
@@ -248,6 +298,7 @@ class LocalPage:
             return
 
     def _fail(self, error: BaseException) -> None:
+        self._password = None
         self.state, self.qr, self.otp = "fejl", [], None
         self.message = friendly_error(error)
 
@@ -278,6 +329,21 @@ class LocalPage:
                 self.identities = []
                 self.state = "godkend"
 
+        async def on_token_digits() -> str:
+            self._digits_future = loop.create_future()
+            self.state = "kodeviser"
+            try:
+                return await self._digits_future
+            finally:
+                self._digits_future = None
+                self.state = "godkend"
+
+        async def on_password() -> str:
+            password, self._password = self._password, None
+            if not password:
+                raise RuntimeError("Der mangler en adgangskode.")
+            return password
+
         client = await authenticate_and_create_client(
             settings.mitid_username,
             ProtectedFileTokenStorage(token_file()),
@@ -285,9 +351,13 @@ class LocalPage:
             on_qr_done=on_qr_done,
             on_otp_code=on_otp,
             on_identity_selected=on_identity,
+            auth_method="token" if settings.mitid_metode == "kodeviser" else "app",
+            on_token_digits=on_token_digits,
+            on_password=on_password,
             force_login=True,
             private_organisation=settings.privat_organisation,
         )
+        self._password = None
         async with client:
             profile = await client.get_profile()
             return [c.name for c in profile.children]
@@ -378,7 +448,7 @@ class LocalPage:
         if method == "GET" and route == "/status":
             return 200, "application/json", json.dumps(self.status()).encode("utf-8")
 
-        actions = {"/start", "/identitet", "/indstillinger", "/claude", "/faerdig"}
+        actions = {"/start", "/identitet", "/kodeviser", "/indstillinger", "/claude", "/faerdig"}
         if route not in actions:
             return (405 if route in {"/", "/status"} else 404), text, b"Not found"
         if method != "POST":
@@ -394,7 +464,10 @@ class LocalPage:
 
         payload: dict[str, Any]
         if route == "/start":
-            error = self.begin(str(data.get("brugernavn", "")))
+            error = self.begin(str(data.get("brugernavn", "")), str(data.get("metode", "app")))
+            payload = {"ok": error is None, "fejl": error}
+        elif route == "/kodeviser":
+            error = self.submit_code_display(str(data.get("kode", "")), str(data.get("adgangskode", "")))
             payload = {"ok": error is None, "fejl": error}
         elif route == "/identitet":
             error = self.choose_identity(int(data.get("valg", -1)))
@@ -406,7 +479,8 @@ class LocalPage:
             payload = {"ok": True}
         elif route == "/claude":
             ok, message = await self.restart_claude()
-            payload = {"ok": ok, "besked": message}
+            await self.check_claude()
+            payload = {"ok": ok, "besked": message, "claude_installeret": self.claude_installed}
         else:
             self.finish_guide()
             payload = {"ok": True}
@@ -418,11 +492,14 @@ async def run_page(
     *,
     echo: Callable[[str], None] = print,
     restart_claude: Callable[[], tuple[bool, str]] | None = None,
+    claude_installed: Callable[[], bool] | None = None,
     open_browser: bool = True,
     timeout: float = TIMEOUT_SECONDS,
 ) -> bool:
     """Åbn siden i browseren, og vent til guiden er færdig eller login er lykkedes."""
-    page = LocalPage(mode=mode, restart_claude=restart_claude, timeout=timeout)
+    page = LocalPage(
+        mode=mode, restart_claude=restart_claude, claude_installed=claude_installed, timeout=timeout
+    )
     url = await page.start()
     opened = open_url(url) if open_browser else False
     echo("")
@@ -434,6 +511,7 @@ async def run_page(
     echo(f"  {url}")
     echo("")
     echo("  Lad dette vindue være åbent, indtil du er færdig i browseren.")
+    echo("  Lukkede du siden ved et uheld? Så kopiér adressen ovenfor ind i browseren igen.")
 
     last = None
     try:
@@ -445,6 +523,7 @@ async def run_page(
                     "kode": "Skriv koden fra browseren i MitID-appen ...",
                     "godkend": "Godkend login i MitID-appen ...",
                     "identitet": "Vælg identitet i browseren ...",
+                    "kodeviser": "Skriv koden fra din kodeviser og din adgangskode i browseren ...",
                     "fejl": f"{page.message} Du kan prøve igen i browseren.",
                     "faerdig": "Du er logget ind på Aula.",
                 }.get(last)
@@ -513,6 +592,14 @@ PAGE = r"""<!DOCTYPE html>
   .copy code { flex: 1; background: Canvas; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: .95rem;
                border: 1px solid color-mix(in srgb, CanvasText 18%, transparent); }
   .copy button { background: var(--accent); color: #fff; padding: 8px 12px; font-size: .9rem; }
+  .method { display: flex; gap: 10px; margin: 0 0 18px; }
+  .method label { flex: 1; border: 2px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 12px;
+                  padding: 10px 12px; cursor: pointer; font-size: .95rem; }
+  .method label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, Canvas); }
+  input[type=password] { width: 100%; padding: 13px 14px; font: inherit; border-radius: 10px; background: Canvas; color: CanvasText;
+          border: 1.5px solid color-mix(in srgb, CanvasText 25%, transparent); }
+  a.button { display: block; text-align: center; text-decoration: none; background: var(--accent); color: #fff;
+             font-weight: 600; border-radius: 12px; padding: 13px 18px; margin: 10px 0; }
   .ids button { width: 100%; margin-bottom: 10px; background: color-mix(in srgb, var(--accent) 12%, Canvas); color: CanvasText; text-align: left; }
   .foot { margin-top: 22px; font-size: .8rem; color: var(--muted); text-align: center; }
   [hidden] { display: none !important; }
@@ -560,6 +647,11 @@ PAGE = r"""<!DOCTYPE html>
       <label class="field" for="user">Dit MitID-brugernavn</label>
       <input type="text" id="user" autocomplete="username" autocapitalize="off" spellcheck="false">
       <p class="hint">Det, du skriver, når du logger ind med MitID (ikke dit Aula-navn). Kan du ikke huske det? Se det på mitid.dk.</p>
+      <p style="font-weight:600;margin-bottom:6px">Jeg logger ind med</p>
+      <div class="method">
+        <label><input type="radio" name="metode" value="app" checked> MitID-appen</label>
+        <label><input type="radio" name="metode" value="kodeviser"> Kodeviser</label>
+      </div>
       <button class="primary" id="go">Log ind</button>
     </div>
     <div id="l-wait" class="center" hidden>
@@ -579,6 +671,17 @@ PAGE = r"""<!DOCTYPE html>
     <div id="l-code" hidden>
       <h1 class="center">Skriv koden i MitID-appen</h1>
       <p class="code" id="code"></p>
+    </div>
+    <div id="l-kv" hidden>
+      <h1>Log ind med kodeviser</h1>
+      <p class="err" id="kv-err" hidden></p>
+      <label class="field" for="kv-code">Koden fra din kodeviser (6 cifre)</label>
+      <input type="text" id="kv-code" inputmode="numeric" maxlength="7" autocomplete="one-time-code">
+      <p class="hint">Tryk på knappen på kodeviseren for at få en ny kode.</p>
+      <label class="field" for="kv-pass">Din MitID-adgangskode</label>
+      <input type="password" id="kv-pass" autocomplete="current-password">
+      <p class="hint">Adgangskoden bruges kun til dette login og gemmes ikke.</p>
+      <button class="primary" id="kv-go">Log ind</button>
     </div>
     <div id="l-ids" hidden>
       <h1>Hvilken identitet bruger du til Aula?</h1>
@@ -601,9 +704,17 @@ PAGE = r"""<!DOCTYPE html>
 
   <!-- 4. Claude -->
   <section id="s-claude" hidden>
-    <h1>Start Claude-appen igen</h1>
-    <p>Claude-appen skal genstartes én gang, før den kan se Aula.</p>
-    <p class="hint">Har du noget i gang i Claude, så gem det først.</p>
+    <h1 id="c-title">Start Claude-appen igen</h1>
+    <div id="c-missing" hidden>
+      <p>Det ser ud til, at <b>Claude-appen</b> ikke er installeret på denne computer endnu. Det er den, du skal skrive til.</p>
+      <ol class="list">
+        <li>Hent den her: <a class="button" href="https://claude.ai/download" target="_blank" rel="noopener noreferrer">Hent Claude-appen</a></li>
+        <li>Installer den, og log ind med din Claude-konto.</li>
+        <li>Kom tilbage hertil, og tryk på knappen herunder.</li>
+      </ol>
+    </div>
+    <p id="c-text">Claude-appen skal genstartes én gang, før den kan se Aula.</p>
+    <p class="hint" id="c-hint">Har du noget i gang i Claude, så gem det først.</p>
     <button class="primary" id="restart">Genstart Claude nu</button>
     <div id="restart-result" class="box" hidden></div>
     <div id="manual" class="box" hidden>
@@ -651,7 +762,7 @@ PAGE = r"""<!DOCTYPE html>
   const base = location.pathname.replace(/\/?$/, "/");
   const $ = (id) => document.getElementById(id);
   const steps = ["velkommen", "valg", "login", "claude", "prov"];
-  const loginViews = ["form", "wait", "qr", "code", "ids", "done", "already"];
+  const loginViews = ["form", "wait", "qr", "code", "kv", "ids", "done", "already"];
   let mode = "login", step = 0, started = false, frames = [], frameIdx = 0, qrVersion = -1,
       flipTimer = null, lastState = "", status = null, forceLogin = false, pollTimer = null;
 
@@ -688,7 +799,8 @@ PAGE = r"""<!DOCTYPE html>
   $("go").onclick = async () => {
     $("go").disabled = true; $("l-err").hidden = true;
     try {
-      const res = await post("start", { brugernavn: $("user").value });
+      const metode = document.querySelector("input[name=metode]:checked").value;
+      const res = await post("start", { brugernavn: $("user").value, metode: metode });
       if (!res.ok) { $("l-err").textContent = res.fejl; $("l-err").hidden = false; }
       else { forceLogin = false; }
     } catch (e) { $("l-err").textContent = "Kunne ikke starte login. Er installationsvinduet stadig åbent?"; $("l-err").hidden = false; }
@@ -696,20 +808,43 @@ PAGE = r"""<!DOCTYPE html>
   };
   $("user").addEventListener("keydown", e => { if (e.key === "Enter") $("go").click(); });
   $("relogin").onclick = () => { forceLogin = true; render(status); };
+  $("kv-go").onclick = async () => {
+    $("kv-go").disabled = true; $("kv-err").hidden = true;
+    try {
+      const res = await post("kodeviser", { kode: $("kv-code").value, adgangskode: $("kv-pass").value });
+      if (!res.ok) { $("kv-err").textContent = res.fejl; $("kv-err").hidden = false; }
+      else { $("kv-pass").value = ""; $("kv-code").value = ""; }
+    } catch (e) { $("kv-err").textContent = "Kunne ikke sende koden."; $("kv-err").hidden = false; }
+    $("kv-go").disabled = false; poll();
+  };
+  $("kv-pass").addEventListener("keydown", e => { if (e.key === "Enter") $("kv-go").click(); });
 
   // Trin 4
   $("restart").onclick = async () => {
     $("restart").disabled = true; $("restart").textContent = "Genstarter Claude ...";
     let res;
     try { res = await post("claude"); } catch (e) { res = { ok: false, besked: "Det lykkedes ikke at genstarte Claude." }; }
-    $("restart").textContent = "Genstart Claude nu"; $("restart").disabled = false;
+    $("restart").disabled = false; applyClaude(status || {});
     $("restart-result").textContent = (res.ok ? "✓ " : "") + res.besked;
     $("restart-result").hidden = false;
+    if (status) { status.claude_installeret = res.claude_installeret; applyClaude(status); }
     if (!res.ok) showManual();
     $("claude-next").textContent = "Næste →";
     if (res.ok) setTimeout(() => goto(step + 1), 1500);
   };
+  function applyClaude(s) {
+    const missing = s.claude_installeret === false;
+    $("c-missing").hidden = !missing;
+    $("c-title").textContent = missing ? "Hent Claude-appen" : "Start Claude-appen igen";
+    $("c-text").hidden = missing; $("c-hint").hidden = missing;
+    if (s.kan_genstarte_claude) $("restart").textContent = missing ? "Jeg har installeret Claude, start den" : "Genstart Claude nu";
+  }
   function showManual() {
+    if (status && status.claude_installeret === false) {
+      $("manual-text").textContent = "Installer Claude-appen fra linket ovenfor, åbn den, og log ind. Tryk så på Næste.";
+      $("manual").hidden = false;
+      return;
+    }
     $("manual-text").textContent = status && status.platform === "mac"
       ? "Tryk ⌘Q i Claude-appen for at lukke den helt, og åbn den igen fra Programmer eller Dock."
       : "Højreklik på Claude-ikonet ved uret nederst til højre, og vælg Afslut (Quit). Åbn så Claude igen fra Start-menuen.";
@@ -744,6 +879,8 @@ PAGE = r"""<!DOCTYPE html>
       started = true; mode = s.mode;
       $("user").value = s.brugernavn || "";
       document.querySelector("input[name=beskeder][value=" + (s.beskeder ? "ja" : "nej") + "]").checked = true;
+      document.querySelector("input[name=metode][value=" + (s.metode === "kodeviser" ? "kodeviser" : "app") + "]").checked = true;
+      applyClaude(s);
       if (!s.kan_genstarte_claude) { $("restart").hidden = true; showManual(); }
       if (mode === "guide") { goto(0); return; }
       showSection("login"); $("l-intro").textContent = "Dit Aula-login er udløbet eller mangler. Log ind igen, så kan Claude hente dine oplysninger.";
@@ -763,6 +900,9 @@ PAGE = r"""<!DOCTYPE html>
     } else if (st === "qr") {
       if (s.qr_version !== qrVersion) { qrVersion = s.qr_version; frames = s.qr; drawFrame(); }
       showLogin("qr"); startFlip();
+    } else if (st === "kodeviser") {
+      if (lastState !== "kodeviser") { $("kv-err").hidden = true; setTimeout(() => $("kv-code").focus(), 50); }
+      showLogin("kv");
     } else if (st === "kode") {
       $("code").textContent = s.kode || ""; showLogin("code");
     } else if (st === "identitet") {

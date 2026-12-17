@@ -1,6 +1,6 @@
 [project]
 name = "aula-privat-assistent"
-version = "1.1.0"
+version = "1.2.0"
 description = "Din egen Aula-assistent i Claude-appen. Kører på din egen computer, gratis og uden mellemled."
 readme = "README.md"
 license = "MIT"
@@ -13,6 +13,12 @@ dependencies = [
 
 [project.scripts]
 aula-privat = "aula_privat.cli:main"
+
+[tool.uv]
+# cryptography 49+ findes ikke færdigbygget til Mac med Intel-processor.
+constraint-dependencies = [
+    "cryptography<49 ; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
 
 [dependency-groups]
 dev = ["pytest>=8"]

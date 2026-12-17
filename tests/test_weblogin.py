@@ -50,11 +50,16 @@ class FakeMitID:
 
     async def __call__(self, username, storage, **kw):
         self.calls.append({"username": username, "private": kw.get("private_organisation")})
+        self.calls[-1]["method"] = kw.get("auth_method")
         if self.fail_first_with is not None and len(self.calls) == 1:
             raise self.fail_first_with
-        kw["on_qr_codes"](_qr("halvdel-1"), _qr("halvdel-2"))
-        await self.scanned.wait()
-        kw["on_qr_done"]()
+        if kw.get("auth_method") == "token":
+            self.calls[-1]["digits"] = await kw["on_token_digits"]()
+            self.calls[-1]["password"] = await kw["on_password"]()
+        else:
+            kw["on_qr_codes"](_qr("halvdel-1"), _qr("halvdel-2"))
+            await self.scanned.wait()
+            kw["on_qr_done"]()
         if self.identities:
             chosen = await kw["on_identity_selected"](self.identities)
             self.calls[-1]["identity"] = chosen
@@ -193,7 +198,13 @@ def test_guide_saves_choice_restarts_claude_and_finishes():
 
     async def run():
         task = asyncio.create_task(
-            weblogin.run_page("guide", restart_claude=fake_restart, open_browser=False, echo=lines.append)
+            weblogin.run_page(
+                "guide",
+                restart_claude=fake_restart,
+                claude_installed=lambda: True,
+                open_browser=False,
+                echo=lines.append,
+            )
         )
         for _ in range(100):
             url = next((ln.strip() for ln in lines if ln.strip().startswith("http://127.0.0.1")), None)
@@ -203,9 +214,10 @@ def test_guide_saves_choice_restarts_claude_and_finishes():
         async with httpx.AsyncClient() as http:
             status = (await http.get(url + "status")).json()
             assert status["mode"] == "guide" and status["kan_genstarte_claude"] is True
+            assert status["claude_installeret"] is True
             assert (await http.post(url + "indstillinger", json={"beskeder": True})).json()["ok"]
             r = await http.post(url + "claude", json={})
-            assert r.json() == {"ok": True, "besked": "Claude-appen er genstartet."}
+            assert r.json() == {"ok": True, "besked": "Claude-appen er genstartet.", "claude_installeret": True}
             assert (await http.post(url + "faerdig", json={})).json()["ok"]
         return await asyncio.wait_for(task, 5)
 
@@ -235,3 +247,47 @@ def test_claude_can_open_the_login_page(monkeypatch):
     assert opened == [result["adresse"], result["adresse"]]
     assert "browser" in result["besked"]
     assert status["login_side_aaben"] == "klar"
+
+
+def test_login_with_code_display(monkeypatch):
+    fake = FakeMitID()
+    monkeypatch.setattr(weblogin, "authenticate_and_create_client", fake)
+
+    async def run():
+        page = LocalPage(mode="login")
+        url = await page.start()
+        try:
+            async with httpx.AsyncClient() as http:
+                r = await http.post(url + "start", json={"brugernavn": "anne123", "metode": "kodeviser"})
+                assert r.json()["ok"] is True
+                await _wait_for(page, "kodeviser")
+                assert (await http.get(url + "status")).json()["metode"] == "kodeviser"
+                r = await http.post(url + "kodeviser", json={"kode": "12 34", "adgangskode": "x"})
+                assert r.json()["fejl"] == "Koden fra kodeviseren skal være 6 cifre."
+                r = await http.post(url + "kodeviser", json={"kode": "123 456", "adgangskode": ""})
+                assert r.json()["fejl"] == "Skriv din MitID-adgangskode."
+                r = await http.post(url + "kodeviser", json={"kode": "123 456", "adgangskode": "hemmelig"})
+                assert r.json()["ok"] is True
+                await _wait_for(page, "faerdig")
+                assert page._password is None  # adgangskoden huskes ikke
+        finally:
+            await page.close()
+
+    asyncio.run(run())
+    assert fake.calls[-1] == {
+        "username": "anne123",
+        "private": False,
+        "method": "token",
+        "digits": "123456",
+        "password": "hemmelig",
+    }
+    assert load_settings().mitid_metode == "kodeviser"
+
+
+def test_rejected_code_display_gives_clear_message():
+    from aula.auth.exceptions import PasswordInvalidError, TokenInvalidError
+
+    for cause, expected in [(TokenInvalidError("x"), "kodeviseren"), (PasswordInvalidError("x"), "adgangskoden")]:
+        error = RuntimeError("MitID authentication failed")
+        error.__cause__ = cause
+        assert expected in friendly_error(error)

@@ -7,6 +7,7 @@ en fil, som kun din bruger må læse.
 
 import asyncio
 import json
+import logging
 import os
 import sys
 from pathlib import Path
@@ -18,6 +19,7 @@ _MAGIC = b"APA1"
 _DPAPI = b"D"
 _PLAIN = b"P"
 _ENTROPY = b"aula-privat-assistent"
+_LOGGER = logging.getLogger(__name__)
 
 
 class ProtectedFileTokenStorage(TokenStorage):
@@ -62,10 +64,14 @@ class ProtectedFileTokenStorage(TokenStorage):
 
     def save_sync(self, data: dict[str, Any]) -> None:
         payload = json.dumps(data).encode("utf-8")
+        blob = _MAGIC + _PLAIN + payload
         if sys.platform == "win32":
-            blob = _MAGIC + _DPAPI + _protect(payload)
-        else:
-            blob = _MAGIC + _PLAIN + payload
+            try:
+                blob = _MAGIC + _DPAPI + _protect(payload)
+            except (OSError, AttributeError, ValueError) as e:
+                # Hellere et login, der virker, end intet login. Mappen under
+                # %LOCALAPPDATA% kan i forvejen kun læses af din egen Windows-bruger.
+                _LOGGER.warning("Windows-kryptering fejlede (%s); gemmer uden", type(e).__name__)
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix(".tmp")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

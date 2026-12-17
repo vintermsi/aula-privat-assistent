@@ -16,6 +16,8 @@ class Settings:
     beskeder: bool = False
     #: Til MitID, der er knyttet til en privat organisation.
     privat_organisation: bool = False
+    #: "app" (MitID-appen) eller "kodeviser".
+    mitid_metode: str = "app"
 
 
 def load_settings(path: Path | None = None) -> Settings:

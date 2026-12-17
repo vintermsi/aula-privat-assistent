@@ -42,6 +42,21 @@ if [ -z "$UV" ]; then
     echo "  [OK] uv er installeret"
 fi
 
+# En meget gammel uv kan ikke læse pakkelisten. Prøv at opdatere den.
+uv_too_old() {
+    minor="$("$UV" --version 2>/dev/null | sed -n 's/^uv 0\.\([0-9]*\)\..*/\1/p')"
+    [ -n "$minor" ] && [ "$minor" -lt 9 ]
+}
+if uv_too_old; then
+    echo "  Opdaterer uv ..."
+    "$UV" self update >/dev/null 2>&1 || true
+    if uv_too_old; then
+        echo "  Din version af uv er for gammel. Skriv dette, og prøv så igen:"
+        echo "    uv self update"
+        exit 1
+    fi
+fi
+
 TMP="$(mktemp -d)"
 trap 'cd /; rm -rf "$TMP"' EXIT INT TERM
 
