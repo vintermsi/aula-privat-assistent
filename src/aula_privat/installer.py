@@ -1,5 +1,6 @@
 """Installation, frakobling og status."""
 
+import asyncio
 import os
 import shutil
 import subprocess
@@ -7,7 +8,7 @@ import sys
 from pathlib import Path
 
 from . import __version__, claude_config
-from .login import ask_yes_no, run_login
+from .login import ask_yes_no
 from .paths import (
     app_home,
     claude_config_files,
@@ -20,9 +21,8 @@ from .paths import (
 from .settings import load_settings, save_settings
 from .storage import ProtectedFileTokenStorage
 
-COPY_IGNORE = shutil.ignore_patterns(
-    ".venv", ".git", ".github", "__pycache__", "*.pyc", ".pytest_cache", "data", "tests", "*.tmp"
-)
+SKIP_DIRS = {".venv", ".git", ".github", "data", "tests", "__pycache__", ".pytest_cache", ".ruff_cache"}
+COPY_IGNORE = shutil.ignore_patterns(*SKIP_DIRS, "*.pyc", "*.tmp")
 IS_WINDOWS = sys.platform == "win32"
 SCRIPT_EXT = ".cmd" if IS_WINDOWS else ".command"
 
@@ -59,13 +59,35 @@ def _clean_env() -> dict[str, str]:
 def copy_program(source: Path, home: Path) -> None:
     home.mkdir(parents=True, exist_ok=True)
     for item in source.iterdir():
-        if item.name in {".venv", ".git", ".github", "data", "tests", "__pycache__"}:
+        if item.name in SKIP_DIRS:
             continue
         target = home / item.name
         if item.is_dir():
             shutil.copytree(item, target, dirs_exist_ok=True, ignore=COPY_IGNORE)
         else:
             shutil.copy2(item, target)
+
+
+def _ok(text: str) -> None:
+    print(f"  [OK] {text}")
+
+
+def _say(text: str = "") -> None:
+    print(f"  {text}" if text else "")
+
+
+def _header(text: str) -> None:
+    print()
+    print("  " + "-" * 66)
+    print(f"  {text}")
+    print("  " + "-" * 66)
+
+
+def _pause(prompt: str) -> None:
+    try:
+        input(f"  {prompt} ")
+    except EOFError:
+        pass
 
 
 def run_install(
@@ -75,102 +97,113 @@ def run_install(
     skip_login: bool = False,
     beskeder: bool | None = None,
     username: str | None = None,
+    open_browser: bool = True,
 ) -> int:
+    from . import restart
+    from .weblogin import run_page
+
     home = app_home()
     source = (source or project_root()).resolve()
+    updating = venv_python(home).exists()
 
     print()
-    print(f"Aula Privat Assistent {__version__}")
-    print("Din egen Aula-assistent i Claude-appen. Alt kører på din egen computer.")
-    print()
-    print(f"Programmet installeres i: {home}")
-    print("Claude-appens opsætning opdateres (der gemmes en sikkerhedskopi først).")
-    if not yes and not ask_yes_no("Vil du fortsætte?", True):
-        print("Installationen er afbrudt.")
-        return 1
+    print("  " + "=" * 66)
+    print(f"  Aula Privat Assistent {__version__} - installation")
+    print("  " + "=" * 66)
+    _say()
+    _say("Det her sker nu:")
+    _say(" 1. Programmet installeres på din computer (1-3 minutter).")
+    _say(" 2. Din browser åbner en guide, der tager dig gennem resten:")
+    _say("    hvad Claude må se, login med MitID og start af Claude.")
+    _say()
+    _say("Du skal bruge: Claude-appen på computeren og MitID-appen på telefonen.")
+    _say()
+    if not yes:
+        _pause("Tryk Enter for at starte (eller luk vinduet for at stoppe).")
 
-    # 1. Programfiler
-    _step("1/4  Kopierer programmet")
+    # --- Trin 1 -----------------------------------------------------------------------
+    _header("Trin 1 af 2: Programmet installeres")
+    claude_stopped = False
+    if updating and restart.is_running():
+        _say("Claude-appen lukkes et øjeblik, mens programmet opdateres ...")
+        restart.stop()
+        claude_stopped = True
+
     if source != home.resolve():
         copy_program(source, home)
-        print(f"Kopieret til {home}")
-    else:
-        print("Programmet ligger allerede det rigtige sted.")
+    _ok(f"Programmet ligger i {home}")
 
-    # 2. Python og pakker
-    _step("2/4  Henter Python og de nødvendige pakker (første gang kan tage et par minutter)")
     uv = find_uv()
     if not uv:
-        print("Programmet 'uv' blev ikke fundet. Se README.md for, hvordan du installerer det.")
+        _say("Programmet 'uv' blev ikke fundet. Se vejledningen på GitHub, og prøv igen.")
         return 1
+    _say("Henter Python og de nødvendige pakker. Første gang kan det tage et par minutter ...")
     result = subprocess.run(
-        [uv, "sync", "--frozen", "--no-dev"], cwd=home, env=_clean_env(), check=False
+        [uv, "sync", "--frozen", "--no-dev", "--quiet"], cwd=home, env=_clean_env(), check=False
     )
     python = venv_python(home)
     if result.returncode != 0 or not python.exists():
-        print("Kunne ikke installere pakkerne. Tjek internetforbindelsen, og prøv igen.")
+        _say()
+        _say("Det lykkedes ikke at hente pakkerne. Tjek din internetforbindelse, og prøv igen.")
+        _say("Hvis det bliver ved, så opret en issue på GitHub med teksten herover.")
+        if claude_stopped:
+            restart.start()
         return 1
-    print("Python og pakker er klar.")
+    _ok("Python og pakker er klar")
 
-    # 3. Indstillinger og Claude-appen
-    _step("3/4  Indstillinger og Claude-appen")
     settings = load_settings()
     if username:
         settings.mitid_username = username
-    if beskeder is None:
-        if yes:
-            beskeder = settings.beskeder
-        else:
-            print("Assistenten kan også læse dine Aula-beskeder.")
-            print("Beskeder handler ofte om andre børn end dine egne, og det, assistenten")
-            print("læser, sendes videre til Claude. Tråde, som Aula har markeret som følsomme,")
-            print("bliver aldrig læst.")
-            beskeder = ask_yes_no("Må assistenten læse beskeder?", settings.beskeder)
-    settings.beskeder = beskeder
+    if beskeder is not None:
+        settings.beskeder = beskeder
     save_settings(settings)
-    print(f"Beskeder: {'slået til' if settings.beskeder else 'slået fra'}")
 
     entry = claude_config.server_entry(python, home)
     try:
         for path in claude_config_files():
-            legacy = claude_config.find_legacy(path)
-            remove_legacy = False
-            if legacy:
-                print()
-                print("Jeg fandt den tidligere opsætning med @ilenhart/aula-mcp-server.")
-                remove_legacy = yes or ask_yes_no("Skal den fjernes, så du ikke har to?", True)
-            info = claude_config.install(path, entry, remove_legacy=remove_legacy)
-            print(f"Tilføjet til Claude-appen: {path}")
-            if info["removed"]:
-                print(f"  Fjernet gammel opsætning: {', '.join(info['removed'])}")
-            if info["backup"]:
-                print(f"  Sikkerhedskopi: {info['backup']}")
+            info = claude_config.install(path, entry, remove_legacy=True)
+            if info["removed"] and any(k != info["key"] for k in info["removed"]):
+                _ok("Den gamle Aula-opsætning (@ilenhart/aula-mcp-server) er fjernet")
     except claude_config.ClaudeConfigError as e:
-        print(str(e))
+        _say()
+        for line in str(e).splitlines():
+            _say(line)
+        if claude_stopped:
+            restart.start()
         return 1
+    _ok("Aula er tilføjet til Claude-appen (en sikkerhedskopi af opsætningen er gemt)")
 
-    # 4. MitID-login
-    _step("4/4  Log ind på Aula med MitID")
-    logged_in = ProtectedFileTokenStorage(token_file()).exists()
+    # --- Trin 2 -----------------------------------------------------------------------
     if skip_login:
-        print("Login springes over. Kør log-ind" + SCRIPT_EXT + " senere.")
-    elif logged_in and not ask_yes_no("Du er allerede logget ind. Vil du logge ind igen?", False):
-        print("Du forbliver logget ind.")
-    else:
-        if not run_login():
-            print(f"Du kan prøve igen senere med log-ind{SCRIPT_EXT} i {home}")
+        if claude_stopped:
+            restart.start()
+        _header("Færdig")
+        _say("Guiden er sprunget over. Start Claude-appen igen, og skriv")
+        _say("'log mig ind på Aula', når du vil logge ind.")
+        return 0
 
-    _step("Færdig!")
-    print("Sådan kommer du i gang:")
-    print("  1. Luk Claude-appen helt (på Windows også ved uret nederst til højre),")
-    print("     og åbn den igen.")
-    print("  2. I Claude: Indstillinger > Privatliv > slå 'Help improve Claude' fra,")
-    print("     hvis du ikke vil have, at dine samtaler bruges til træning.")
-    print("  3. Skriv fx: 'Hvad skal børnene huske i morgen?'")
-    print("     Eller tryk på + i chatfeltet og vælg en af Aula-genvejene.")
-    print()
-    print(f"Log ind igen:        log-ind{SCRIPT_EXT} i {home}")
-    print(f"Fjern det hele:      frakobl{SCRIPT_EXT} i {home}")
+    _header("Trin 2 af 2: Guiden i din browser")
+    try:
+        done = asyncio.run(
+            run_page(
+                "guide",
+                restart_claude=restart.restart if restart.supported() else None,
+                open_browser=open_browser,
+            )
+        )
+    except KeyboardInterrupt:
+        done = False
+    if claude_stopped and not restart.is_running():
+        restart.start()
+
+    _header("Færdig" if done else "Næsten færdig")
+    if done:
+        _say("Alt er klar. Du kan lukke dette vindue.")
+        _say("Spørg Claude om fx: 'Hvad skal børnene huske i morgen?'")
+    else:
+        _say("Guiden blev ikke gjort helt færdig. Det er helt i orden:")
+        _say(" - Mangler du at logge ind, så skriv 'log mig ind på Aula' i Claude.")
+        _say(" - Du kan også bare køre installationen igen.")
     return 0
 
 
@@ -197,40 +230,50 @@ def _schedule_windows_delete(home: Path) -> bool:
 
 
 def run_uninstall(*, yes: bool = False) -> int:
+    from . import restart
+
     home = app_home()
     legacy = legacy_session_dir()
 
     print()
-    print("Frakobl Aula Privat Assistent")
-    print()
-    print("Det her bliver fjernet:")
-    print("  - Aula-assistenten i Claude-appens opsætning (der gemmes en sikkerhedskopi)")
-    print("  - Dit gemte Aula-login og dine indstillinger")
-    print(f"  - Programmappen {home}")
+    print("  " + "=" * 66)
+    print("  Frakobl Aula Privat Assistent")
+    print("  " + "=" * 66)
+    _say()
+    _say("Det her bliver fjernet:")
+    _say(" - Aula i Claude-appen (der gemmes en sikkerhedskopi af opsætningen)")
+    _say(" - Dit gemte Aula-login og dine indstillinger")
+    _say(f" - Programmappen {home}")
     if legacy.exists():
-        print(f"  - Den gamle opsætnings login i {legacy}")
-    print()
-    print("Luk Claude-appen helt først (på Windows også ved uret nederst til højre).")
-    if not yes and not ask_yes_no("Vil du fortsætte?", False):
-        print("Intet er fjernet.")
+        _say(f" - Login fra den gamle opsætning i {legacy}")
+    _say()
+    _say("Claude-appen lukkes et øjeblik og åbnes igen bagefter.")
+    _say()
+    if not yes and not ask_yes_no("  Vil du fjerne det hele?", False):
+        _say("Intet er fjernet.")
         return 1
+
+    claude_was_running = restart.is_running()
+    if claude_was_running:
+        _say("Lukker Claude-appen ...")
+        restart.stop()
 
     for path in claude_config_files():
         try:
             info = claude_config.uninstall(path)
         except claude_config.ClaudeConfigError as e:
-            print(str(e))
+            _say(str(e))
             continue
         if info["removed"]:
-            print(f"Fjernet fra Claude-appen: {', '.join(info['removed'])} ({path})")
+            _ok("Aula er fjernet fra Claude-appen")
 
     ProtectedFileTokenStorage(token_file()).clear_sync()
     settings_file().unlink(missing_ok=True)
-    print("Dit gemte Aula-login og dine indstillinger er slettet.")
+    _ok("Dit gemte Aula-login og dine indstillinger er slettet")
 
     if legacy.exists():
         shutil.rmtree(legacy, ignore_errors=True)
-        print(f"Slettet {legacy}")
+        _ok(f"Slettet {legacy}")
 
     deferred = False
     if home.exists():
@@ -240,20 +283,22 @@ def run_uninstall(*, yes: bool = False) -> int:
             errors: list[str] = []
             shutil.rmtree(home, onexc=lambda _f, p, _e: errors.append(p))
             if errors:
-                print("Nogle filer kunne ikke slettes, sandsynligvis fordi Claude-appen kører.")
-                print(f"Luk Claude-appen helt, og slet mappen {home} selv.")
+                _say("Nogle filer kunne ikke slettes. Genstart computeren, og slet mappen selv:")
+                _say(f"  {home}")
             else:
-                print(f"Slettet {home}")
+                _ok(f"Slettet {home}")
 
-    print()
-    print("Færdig. Genstart Claude-appen, så forsvinder Aula fra den.")
+    if claude_was_running:
+        restart.start()
+        _ok("Claude-appen er startet igen uden Aula")
+
+    _say()
+    _say("Færdig. Aula Privat Assistent er fjernet.")
     if deferred:
         if not yes:
-            input("Tryk Enter for at lukke. Programmappen slettes, når vinduet er lukket. ")
-        if _schedule_windows_delete(home):
-            print(f"{home} bliver slettet om et øjeblik.")
-        else:
-            print(f"Slet selv mappen {home}.")
+            _pause("Tryk Enter for at lukke vinduet.")
+        if not _schedule_windows_delete(home):
+            _say(f"Slet selv mappen {home}.")
     return 0
 
 

@@ -19,7 +19,9 @@ call :find_uv
 if not defined UVEXE goto :no_uv
 
 :have_uv
-"%UVEXE%" run --directory "%~dp0." --frozen --no-dev aula-privat install --source "%~dp0."
+echo.
+echo Starter installationen. Foerste gang kan der gaa et minut, foer der sker noget ...
+"%UVEXE%" run --quiet --directory "%~dp0." --frozen --no-dev aula-privat install --source "%~dp0."
 echo.
 pause
 exit /b 0

@@ -9,6 +9,4 @@ if not exist "%PY%" (
   exit /b 1
 )
 "%PY%" -m aula_privat login
-echo.
-echo Genstart Claude-appen, hvis den var aaben, mens du loggede ind.
 pause

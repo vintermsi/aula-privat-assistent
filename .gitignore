@@ -6,3 +6,4 @@ data/
 *.tmp
 login.bin
 indstillinger.json
+.ruff_cache/

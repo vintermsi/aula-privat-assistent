@@ -89,8 +89,22 @@ async def _login(settings: Settings) -> list[str]:
         return [c.name for c in profile.children]
 
 
+def run_browser_login() -> bool:
+    """Log ind på en side i browseren. Returnerer True, hvis det lykkedes."""
+    from .weblogin import run_page
+
+    print()
+    print("Log ind på Aula med MitID")
+    try:
+        return asyncio.run(run_page("login"))
+    except KeyboardInterrupt:
+        print()
+        print("Login afbrudt.")
+        return False
+
+
 def run_login(*, ask_for_username: bool = True) -> bool:
-    """Log ind interaktivt. Returnerer True, hvis det lykkedes."""
+    """Log ind i terminalen (reserve). Returnerer True, hvis det lykkedes."""
     settings = load_settings()
     if ask_for_username or not settings.mitid_username:
         settings.mitid_username = ask_username(settings)

@@ -12,6 +12,7 @@ from . import __version__
 from .dates import DateError
 from .service import AulaService, UserFacingError
 from .settings import load_settings
+from .weblogin import LocalPage, open_url
 
 INSTRUCTIONS = """\
 Du hjælper en forælder med at få overblik over Aula, den danske skole- og
@@ -31,6 +32,42 @@ nødvendigt for at besvare spørgsmålet.
 READ_ONLY = ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True
 )
+LOGIN = ToolAnnotations(
+    readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True
+)
+
+
+class LoginManager:
+    """Holder styr på login-siden, når Claude beder om at logge ind."""
+
+    def __init__(self, service: AulaService) -> None:
+        self._service = service
+        self._page: LocalPage | None = None
+
+    async def open(self) -> dict[str, Any]:
+        page = self._page
+        if page is None or not page.active or page.state == "faerdig":
+            page = LocalPage(mode="login", on_login=self._service.reset)
+            await page.start()
+            self._page = page
+        opened = open_url(page.url)
+        result: dict[str, Any] = {
+            "besked": (
+                "Der er åbnet en login-side i forælderens browser. Bed forælderen om at logge ind "
+                "med MitID dér (scanne QR-koden med MitID-appen og godkende) og sige til, når "
+                "siden viser 'Du er logget ind'. Prøv derefter spørgsmålet igen."
+                if opened
+                else "Browseren kunne ikke åbnes automatisk. Bed forælderen åbne adressen herunder."
+            ),
+            "adresse": page.url,
+        }
+        return result
+
+    def progress(self) -> str | None:
+        page = self._page
+        if page is None or not page.active:
+            return None
+        return page.state
 
 
 def _dump(payload: Any) -> str:
@@ -49,6 +86,7 @@ async def _answer(coro) -> str:
 
 def build_server(service: AulaService | None = None) -> MCPServer:
     service = service or AulaService()
+    login = LoginManager(service)
     settings = load_settings()
     server = MCPServer(
         name="aula-privat",
@@ -61,7 +99,24 @@ def build_server(service: AulaService | None = None) -> MCPServer:
     @server.tool(title="Status", annotations=READ_ONLY, structured_output=False)
     async def aula_status() -> str:
         """Vis om assistenten er logget ind på Aula, hvilke børn den ser, og om beskeder er slået til."""
-        return await _answer(service.status())
+
+        async def with_progress() -> dict[str, Any]:
+            result = await service.status()
+            if (state := login.progress()) is not None:
+                result["login_side_aaben"] = state
+            return result
+
+        return await _answer(with_progress())
+
+    @server.tool(title="Log ind på Aula", annotations=LOGIN, structured_output=False)
+    async def aula_log_ind() -> str:
+        """Åbn MitID-login til Aula i forælderens browser.
+
+        Brug den, når et andet Aula-værktøj siger, at forælderen ikke er logget ind, eller når
+        forælderen beder om at logge ind. Siden kører kun på forælderens egen computer, og
+        QR-koden vises kun dér.
+        """
+        return await _answer(login.open())
 
     @server.tool(title="Børn", annotations=READ_ONLY, structured_output=False)
     async def aula_boern() -> str:

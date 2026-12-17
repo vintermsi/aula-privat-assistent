@@ -1,183 +1,168 @@
 # Aula Privat Assistent
 
-Få overblik over Aula direkte i Claude-appen: lektier, ugeplaner, kalender, opslag og beskeder for hele familien.
+**Spørg Claude om alt fra Aula: lektier, ugeplaner, kalender, opslag og beskeder for hele familien.**
 
-- **Gratis og open source.** Intet abonnement.
-- **Kører på din egen computer.** Der er ingen server hos en mellemmand, og dit login bliver ikke givet til nogen andre.
-- **Kan kun læse.** Assistenten kan ikke sende beskeder eller ændre noget i Aula.
-- **Har et privatlivsfilter.** Følsomme beskeder springes over, og kontaktoplysninger fjernes, før noget sendes til AI'en.
+- **Gratis.** Intet abonnement.
+- **Privat.** Det hele kører på din egen computer. Dit login bliver ikke givet til nogen andre.
+- **Nemt.** Du indsætter én linje, og så tager en guide i browseren dig igennem resten.
 
-> Dette er et uofficielt projekt. Det er ikke lavet af eller tilknyttet Aula, KOMBIT, Anthropic eller de betalte Aula-assistenter. Du bruger det på eget ansvar. Læs afsnittet [Privatliv](#privatliv--læs-det-her-først), før du går i gang.
+![Guiden: velkommen, vælg hvad Claude må se, scan QR-koden med MitID, prøv det](docs/guide.png)
 
----
-
-## Indhold
-
-- [Hvad kan den?](#hvad-kan-den)
-- [Sådan hænger det sammen](#sådan-hænger-det-sammen)
-- [Privatliv: læs det her først](#privatliv--læs-det-her-først)
-- [Det skal du bruge](#det-skal-du-bruge)
-- [Installation på Windows](#installation-på-windows)
-- [Installation på Mac](#installation-på-mac)
-- [Sådan bruger du den](#sådan-bruger-du-den)
-- [Indstillinger og nyt login](#indstillinger-og-nyt-login)
-- [Frakobl og slet det hele](#frakobl-og-slet-det-hele)
-- [Fejlfinding](#fejlfinding)
-- [Privatlivsfilteret i detaljer](#privatlivsfilteret-i-detaljer)
-- [Hvor ligger hvad?](#hvor-ligger-hvad)
-- [For nysgerrige: teknikken](#for-nysgerrige-teknikken)
-- [Licens og tak](#licens-og-tak)
+> Dette er et uofficielt projekt. Det er ikke lavet af eller tilknyttet Aula, KOMBIT, Anthropic eller de betalte Aula-assistenter. Læs [Privatliv](#privatliv), før du går i gang.
 
 ---
 
-## Hvad kan den?
+## Kom i gang (cirka 5 minutter)
 
-| Funktion | Hvad du får |
-|---|---|
-| **Dagsoverblik** | For hele familien eller ét barn: kalender, lektier til dagen, ind- og udtjekning, hvem der henter, og ulæste beskeder |
-| **Ugeoverblik** | Ugens kalender plus lektier og ugeplaner fra MinUddannelse, EasyIQ, Meebook og Docendo |
-| **Kalender** | Begivenheder i en periode på op til 62 dage |
-| **Opslag** | De nyeste opslag fra skole og institution |
-| **Beskeder** *(kan slås til)* | Beskedtråde og indholdet af en tråd. Tråde, som Aula har markeret som følsomme, bliver aldrig læst |
-| **Genveje** | "Hvad skal huskes i morgen?", "Ugen der kommer" og "Nyt fra skolen" i Claude-appens menu |
+### Det skal du have klar
 
-Du kan for eksempel spørge:
+- ☐ En computer med **Windows** eller **Mac**
+- ☐ **Claude-appen** på computeren. Hent den på [claude.ai/download](https://claude.ai/download), installer den, og log ind
+- ☐ **MitID-appen** på din telefon
+- ☐ Dit **MitID-brugernavn**. Det er det, du skriver, når du logger ind med MitID. Du kan finde det på [mitid.dk](https://mitid.dk)
+
+### På Windows
+
+**1. Åbn PowerShell**
+Tryk på **Windows-tasten** ⊞, skriv `PowerShell`, og tryk **Enter**. Der åbner et blåt eller sort vindue.
+
+**2. Kopiér og indsæt denne linje**
+Klik på kopiér-ikonet til højre for linjen herunder. Gå til PowerShell-vinduet, **højreklik** (så indsættes linjen), og tryk **Enter**.
+
+```powershell
+irm https://raw.githubusercontent.com/vintermsi/aula-privat-assistent/main/install.ps1 | iex
+```
+
+**3. Tryk Enter, når du bliver spurgt**
+Programmet installerer sig selv. Det tager 1-3 minutter første gang. Lad vinduet være åbent.
+
+**4. Følg guiden i din browser**
+Din browser åbner en side, der tager dig igennem fem korte trin:
+1. Velkommen
+2. Vælg, hvad Claude må se
+3. Log ind med MitID (scan QR-koden med MitID-appen)
+4. Genstart Claude med ét klik
+5. Prøv det!
+
+Så er du færdig. 🎉
+
+### På Mac
+
+**1. Åbn Terminal**
+Tryk **⌘ + mellemrum**, skriv `Terminal`, og tryk **Enter**.
+
+**2. Kopiér og indsæt denne linje**
+Indsæt med **⌘ + V**, og tryk **Enter**.
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/vintermsi/aula-privat-assistent/main/install.sh | sh
+```
+
+**3. Følg resten** som på Windows: tryk Enter, når du bliver spurgt, og følg guiden i browseren.
+
+<details>
+<summary><b>Vil du hellere undgå PowerShell eller Terminal?</b> Klik her</summary>
+
+1. Tryk på den grønne knap **Code → Download ZIP** øverst på denne side.
+2. Højreklik på zip-filen, og vælg **Udpak alle**.
+3. Åbn den udpakkede mappe, og dobbeltklik på **`installer.cmd`**. På Mac: højreklik på `installer.command`, og vælg **Åbn**.
+4. Hvis Windows viser *"Windows beskyttede din pc"*, så tryk **Flere oplysninger → Kør alligevel**. Advarslen kommer, fordi filen er hentet fra internettet.
+5. Svar **J**, hvis du bliver spurgt, om uv skal installeres. Følg derefter guiden i browseren.
+
+</details>
+
+---
+
+## Sådan bruger du den
+
+Skriv til Claude, som du plejer. Claude henter selv oplysningerne fra Aula, når du spørger om skole eller institution. For eksempel:
 
 - *Hvad skal børnene huske i morgen?*
 - *Har Emma lektier for til fredag?*
 - *Hvad står der i Olivers ugeplan for næste uge?*
-- *Er der nogen tilmeldinger eller svarfrister, jeg skal holde øje med?*
+- *Er der tilmeldinger eller svarfrister, jeg skal huske?*
 - *Hvornår er der juleafslutning?*
 
-## Sådan hænger det sammen
+**Genveje:** Tryk på **+** i chatfeltet, og vælg *Hvad skal huskes i morgen?*, *Ugen der kommer* eller *Nyt fra skolen*.
 
-```
-Claude-appen  <->  Aula Privat Assistent  <->  Aula (og skolens værktøjer)
-(på din computer)    (på din computer)
-```
+**Første gang** spørger Claude, om den må bruge Aula. Tryk **Tillad**.
 
-1. Du logger ind på Aula med MitID én gang, i et vindue på din egen computer.
-2. Loginnet gemmes krypteret på din computer.
-3. Når du stiller Claude et spørgsmål, henter assistenten de nødvendige oplysninger fra Aula, kører dem gennem privatlivsfilteret og giver dem til Claude.
-4. Claude svarer dig.
+**Bliver du logget ud?** Så skriv **"log mig ind på Aula"** til Claude. Der åbner en side i din browser, hvor du scanner QR-koden igen.
 
-## Privatliv – læs det her først
+---
 
-- **Det, assistenten henter, bliver sendt til Claude.** Når Claude bruger assistenten, bliver de filtrerede Aula-oplysninger en del af samtalen og sendes til Anthropic, ligesom alt andet du skriver til Claude. Slå træning fra i Claude-appen under **Indstillinger → Privatliv → "Help improve Claude"**.
-- **Aula indeholder oplysninger om andre børn.** Opslag og især beskeder handler ofte om andre børn og forældre, og de har ikke sagt ja til, at oplysningerne sendes til en AI. Derfor er beskeder **slået fra**, medmindre du selv slår dem til, og filteret springer følsomme tråde over. Brug assistenten med omtanke.
-- **Retsstillingen er uafklaret.** KOMBIT, der ejer Aula, har ikke godkendt løsninger som denne, og det er ikke afklaret, hvordan reglerne for databeskyttelse gælder for forældre, der bruger AI på deres Aula. Det er dit eget ansvar, hvordan du bruger den.
-- **Dit MitID bliver ikke delt.** Du logger selv ind på din egen computer, og loginnet forlader aldrig computeren. På Windows er det krypteret med Windows' egen beskyttelse (DPAPI), så kun din Windows-bruger kan læse det.
+## Hvis noget går galt
 
-## Det skal du bruge
+<details>
+<summary><b>Der sker ingenting, når jeg har indsat linjen</b></summary>
 
-- En computer med **Windows 10/11** eller **macOS**
-- **Claude-appen** til computeren (hent den på [claude.ai/download](https://claude.ai/download)) og en Claude-konto
-- **MitID-appen** (eller en MitID-kodeviser) og dit MitID-brugernavn. Du kan finde brugernavnet på [mitid.dk](https://mitid.dk)
-- **Internet fra Danmark.** MitID-login fra en udenlandsk forbindelse kan blive blokeret
-- **uv**, et lille program der henter Python og de rigtige pakker. På Windows tilbyder installationen selv at installere det
+Vent et minut. Første gang skal programmet hente Python, og så kan der gå lidt tid, før der står noget nyt i vinduet.
 
-## Installation på Windows
+</details>
 
-1. **Hent programmet.** Tryk på den grønne knap **Code → Download ZIP** øverst på denne side. Højreklik på zip-filen, og vælg **Udpak alle**.
-2. **Start installationen.** Åbn den udpakkede mappe, og dobbeltklik på **`installer.cmd`**.
-   - Hvis Windows viser *"Windows beskyttede din pc"*, er det fordi filen er hentet fra internettet. Du kan åbne `installer.cmd` i Notesblok og se, hvad den gør. Tryk så på **Flere oplysninger → Kør alligevel**.
-   - Mangler du uv, bliver du spurgt, om det skal installeres. Svar **J**.
-3. **Svar på spørgsmålene:**
-   - Vil du fortsætte? **J**
-   - Må assistenten læse beskeder? Du vælger selv (se [Privatliv](#privatliv--læs-det-her-først))
-   - Dit MitID-brugernavn
-4. **Log ind med MitID.** Der vises en QR-kode i vinduet. Åbn MitID-appen, tryk på QR-scanneren, og hold telefonen stille på koden. Koden består af to halvdele, der skifter plads. Godkend derefter i appen.
-5. **Genstart Claude-appen helt.** Luk den, og luk den også ved uret nederst til højre (højreklik på Claude-ikonet → Afslut). Åbn den så igen.
-6. **Slå træning fra** i Claude: Indstillinger → Privatliv → "Help improve Claude".
+<details>
+<summary><b>Browseren åbner ikke</b></summary>
 
-Programmet bliver installeret i `%LOCALAPPDATA%\AulaPrivatAssistent`, så du kan slette den downloadede mappe bagefter.
+I vinduet står en adresse, der starter med `http://127.0.0.1:`. Kopiér den ind i din browser. Lad vinduet være åbent imens.
 
-## Installation på Mac
+</details>
 
-1. Hent og udpak programmet som beskrevet under Windows (**Code → Download ZIP**).
-2. Åbn **Terminal**, og installer uv, hvis du ikke har det:
-   ```bash
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-   ```
-   Luk Terminal, og åbn den igen.
-3. Start installationen. Ret stien, hvis mappen ligger et andet sted:
-   ```bash
-   cd ~/Downloads/aula-privat-assistent-main
-   sh installer.command
-   ```
-4. Følg trin 3 til 6 fra Windows-vejledningen. På Mac afslutter du Claude med **⌘Q**.
+<details>
+<summary><b>Login med MitID virker ikke</b></summary>
 
-Programmet bliver installeret i `~/Library/Application Support/AulaPrivatAssistent`.
+- Tjek, at du har skrevet dit **MitID-brugernavn** og ikke dit Aula-navn.
+- Hold telefonen **stille** foran QR-koden. Koden skifter mellem to halvdele, og appen skal se dem begge.
+- Bruger du **VPN**, eller er du i **udlandet**? Så kan login blive stoppet. Prøv fra en almindelig dansk forbindelse.
+- Tryk **Log ind** igen på siden. Du kan prøve så mange gange, du vil.
 
-## Sådan bruger du den
+</details>
 
-Skriv til Claude, som du plejer. Claude bruger selv Aula-værktøjerne, når dit spørgsmål handler om skole eller institution.
+<details>
+<summary><b>Aula dukker ikke op i Claude</b></summary>
 
-Du kan også trykke på **+** i chatfeltet og vælge en af Aula-genvejene:
+1. Luk Claude-appen **helt**. På Windows: højreklik på Claude-ikonet ved uret nederst til højre, og vælg **Afslut** (Quit). På Mac: tryk **⌘Q**.
+2. Åbn Claude igen.
+3. Hjælper det ikke, så kør installationslinjen igen.
 
-- **Hvad skal huskes i morgen?** giver en huskeliste for hvert barn
-- **Ugen der kommer** giver overblik over næste uge dag for dag
-- **Nyt fra skolen** opsummerer de nyeste opslag (og beskeder, hvis de er slået til)
+Det er ikke sikkert, at lokale værktøjer virker på Claudes gratisplan.
 
-Første gang Claude vil bruge et Aula-værktøj, spørger appen måske, om den må. Det kan du godkende.
+</details>
 
-## Indstillinger og nyt login
+<details>
+<summary><b>Claude siger, at jeg ikke er logget ind</b></summary>
 
-**Er du blevet logget ud?** Hvis Claude siger, at du ikke er logget ind, så dobbeltklik på **`log-ind.cmd`** i `%LOCALAPPDATA%\AulaPrivatAssistent` (Mac: `log-ind.command`). Genstart derefter Claude-appen.
+Skriv **"log mig ind på Aula"** til Claude, eller dobbeltklik på **`log-ind.cmd`** i mappen `%LOCALAPPDATA%\AulaPrivatAssistent` (Mac: `log-ind.command` i `~/Library/Application Support/AulaPrivatAssistent`).
 
-**Vil du slå beskeder til eller fra?** Kør `installer.cmd` igen, og svar på spørgsmålet om beskeder. Du kan også skrive dette i et kommandovindue:
+</details>
 
-```bat
-"%LOCALAPPDATA%\AulaPrivatAssistent\.venv\Scripts\python.exe" -m aula_privat beskeder til
-```
+<details>
+<summary><b>Der kommer ingen lektier eller ugeplaner</b></summary>
 
-Skriv `fra` i stedet for `til` for at slå dem fra. Genstart derefter Claude-appen helt.
+Assistenten understøtter MinUddannelse, EasyIQ, Meebook og Docendo. Bruger skolen noget andet, eller har skolen ikke lagt noget ud endnu, er der ikke noget at hente.
 
-**Se status:**
+</details>
 
-```bat
-"%LOCALAPPDATA%\AulaPrivatAssistent\.venv\Scripts\python.exe" -m aula_privat status
-```
+<details>
+<summary><b>Jeg vil ændre, om Claude må læse beskeder</b></summary>
 
-**Opdatering:** Hent den nyeste ZIP, og kør `installer.cmd` igen. Dine indstillinger og dit login bliver bevaret.
+Kør installationslinjen igen, og vælg igen i guiden. Dit login bliver bevaret.
 
-## Frakobl og slet det hele
+</details>
 
-Luk Claude-appen helt, og dobbeltklik så på **`frakobl.cmd`** (Mac: `frakobl.command`). Det fjerner:
+**Fandt du en fejl?** Opret en [issue](../../issues). Skriv aldrig dit MitID-brugernavn, dit login eller indhold fra Aula i en issue.
 
-- Aula-assistenten fra Claude-appens opsætning. Der gemmes en sikkerhedskopi af opsætningen først.
-- Dit gemte Aula-login og dine indstillinger
-- Programmappen
-- Login fra en eventuel tidligere opsætning med `@ilenhart/aula-mcp-server` (mappen `.aula-mcp`)
+---
 
-Genstart Claude-appen bagefter.
+## Privatliv
 
-## Fejlfinding
+- **Det, assistenten henter, bliver sendt til Claude.** Når Claude bruger Aula, bliver de filtrerede oplysninger en del af samtalen og sendes til Anthropic, ligesom alt andet du skriver til Claude. Slå træning fra under **Indstillinger → Privatliv → "Help improve Claude"**. Guiden viser dig hvordan.
+- **Aula indeholder oplysninger om andre børn.** Beskeder og opslag handler ofte om andre børn og forældre. Derfor er beskeder slået fra, medmindre du selv vælger dem, og tråde, som Aula har markeret som følsomme, bliver aldrig læst.
+- **Retsstillingen er uafklaret.** KOMBIT, der ejer Aula, har ikke godkendt løsninger som denne, og det er ikke afklaret, hvordan reglerne om databeskyttelse gælder for forældre, der bruger AI på deres Aula. Det er dit eget ansvar, hvordan du bruger den.
+- **Dit MitID bliver ikke delt.** Du logger selv ind på din egen computer, og QR-koden vises kun i din browser. Loginnet gemmes på din computer. På Windows er det krypteret med Windows' egen beskyttelse (DPAPI). På Mac gemmes det i en fil, som kun din bruger kan læse.
+- **Den kan kun læse.** Assistenten kan ikke sende beskeder eller ændre noget i Aula.
 
-**Aula dukker ikke op i Claude**
-- Luk Claude-appen *helt* (også ved uret), og åbn den igen.
-- Tjek, at installationen sluttede med "Færdig!".
-- Kig i Claude-appens log: `%LOCALAPPDATA%\Claude\logs\mcp-server-aula-privat.log` (Mac: `~/Library/Logs/Claude/mcp-server-aula-privat.log`).
-- Det er ikke sikkert, at lokale værktøjer virker på Claudes gratisplan.
-
-**"Du er ikke logget ind på Aula"**
-Kør `log-ind.cmd`, og genstart Claude-appen.
-
-**Login bliver blokeret**
-MitID-login kan blive stoppet, hvis din forbindelse ikke er dansk, fx på VPN eller i udlandet. Prøv igen fra en dansk forbindelse.
-
-**MitID siger noget om en "privat organisation"**
-Assistenten prøver automatisk igen på den rigtige måde. Ellers kør `log-ind.cmd` igen.
-
-**Der kommer ingen lektier eller ugeplaner**
-Assistenten understøtter MinUddannelse, EasyIQ, Meebook og Docendo. Hvis din skole bruger noget andet, eller skolen ikke har lagt noget ud, er der ikke noget at hente.
-
-**Claude fra Microsoft Store**
-Installationen finder selv opsætningen, også når Claude-appen er installeret fra Microsoft Store.
-
-**Fandt du en fejl?** Opret en [issue](../../issues) på GitHub. Skriv aldrig dit login, dit MitID-brugernavn eller indhold fra Aula i en issue.
-
-## Privatlivsfilteret i detaljer
+<details>
+<summary><b>Privatlivsfilteret i detaljer</b></summary>
 
 Alt, hvad assistenten henter, går gennem filteret i [`privacy.py`](src/aula_privat/privacy.py), før Claude får det.
 
@@ -186,72 +171,59 @@ Alt, hvad assistenten henter, går gennem filteret i [`privacy.py`](src/aula_pri
 - Mailadresser, telefonnumre og adresser
 - Profilbilleder, links og interne ID-numre
 - Modtagerlister på beskeder (de andre forældre i en tråd)
-- Beskeder, hvis du ikke har slået dem til. Du får kun at vide, hvor mange ulæste der er
+- Beskeder, hvis du ikke har valgt dem. Du får kun at vide, hvor mange ulæste der er
 
-**Fjernes fra fritekst:**
-- Mailadresser, danske telefonnumre og CPR-numre bliver erstattet med fx `[telefon fjernet]`
+**Fjernes fra fritekst:** Mailadresser, danske telefonnumre og CPR-numre bliver erstattet med fx `[telefon fjernet]`.
 
-**Bliver sendt videre:**
-- Titler, tidspunkter, steder, lektier, ugeplaner, opslag og (hvis slået til) beskeder, og navnene på dem, der har skrevet dem. Det er jo dem, du spørger om.
+**Bliver sendt videre:** Titler, tidspunkter, steder, lektier, ugeplaner, opslag, beskeder (hvis valgt) og navnene på dem, der har skrevet dem. Det er jo dem, du spørger om.
 
-Filteret er ikke en anonymisering, og det kan ikke garantere, at alt følsomt bliver fanget, for eksempel et telefonnummer, der er skrevet på en usædvanlig måde.
+Filteret er ikke en anonymisering, og det kan ikke garantere, at alt bliver fanget, fx et telefonnummer skrevet på en usædvanlig måde.
 
-## Hvor ligger hvad?
+**Servere:** Assistenten taler kun med Aula, MitID, UniLogin og de skoleværktøjer, Aula selv bruger (MinUddannelse, EasyIQ, Meebook, Docendo, MoMo). Den har ingen sporing. Under installationen hentes uv, Python og pakker fra deres officielle steder (astral.sh, GitHub og PyPI).
+
+</details>
+
+---
+
+## Fjern det hele
+
+Dobbeltklik på **`frakobl.cmd`** i mappen `%LOCALAPPDATA%\AulaPrivatAssistent`. På Mac dobbeltklikker du på `frakobl.command` i `~/Library/Application Support/AulaPrivatAssistent`.
+
+Den lukker Claude et øjeblik og fjerner:
+- Aula fra Claude-appen (der gemmes en sikkerhedskopi af Claudes opsætning)
+- dit login og dine indstillinger
+- selve programmet
+
+Bagefter åbner den Claude igen.
+
+---
+
+## For nysgerrige: teknikken
+
+<details>
+<summary>Klik for detaljer</summary>
+
+- **MCP-server** i Python (`mcp` 2.3). Claude-appen starter den lokalt.
+- **Aula-adgang** gennem [`aula`](https://github.com/nickknissen/aula) af Nick Nissen (MIT), version 1.28.1. Alle pakker er låst med hashes i `uv.lock`.
+- **Guiden og login-siden** kører på `127.0.0.1` på en tilfældig port, med en tilfældig nøgle i adressen og kontrol af Host og Origin.
 
 | Hvad | Windows | Mac |
 |---|---|---|
 | Programmet | `%LOCALAPPDATA%\AulaPrivatAssistent` | `~/Library/Application Support/AulaPrivatAssistent` |
-| Dit login (krypteret) | `...\AulaPrivatAssistent\data\login.bin` | `.../AulaPrivatAssistent/data/login.bin` |
-| Indstillinger | `...\AulaPrivatAssistent\data\indstillinger.json` | `.../AulaPrivatAssistent/data/indstillinger.json` |
-| Claude-appens opsætning | `%APPDATA%\Claude\claude_desktop_config.json` | `~/Library/Application Support/Claude/claude_desktop_config.json` |
-| Sikkerhedskopier af opsætningen | Samme mappe, `...json.backup-DATO` | Samme mappe, `...json.backup-DATO` |
+| Login | `...\data\login.bin` (DPAPI) | `.../data/login.bin` (kun din bruger) |
+| Indstillinger | `...\data\indstillinger.json` | `.../data/indstillinger.json` |
+| Claudes opsætning | `%APPDATA%\Claude\claude_desktop_config.json` | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 
-**Hvilke servere kontaktes?** Assistenten taler kun med Aula, MitID, UniLogin og de skoleværktøjer, Aula selv bruger (MinUddannelse, EasyIQ, Meebook, Docendo, MoMo). Den sender ikke data til andre servere, og der er ingen sporing. Under installationen hentes uv, Python og pakker fra deres officielle steder (astral.sh, GitHub og PyPI).
+**Værktøjer i Claude:** `aula_status`, `aula_log_ind`, `aula_boern`, `aula_dagsoverblik`, `aula_ugeoverblik`, `aula_kalender`, `aula_opslag`, plus `aula_beskeder` og `aula_besked_traad`, hvis beskeder er valgt.
 
-På Mac og Linux gemmes loginnet i en fil, som kun din bruger kan læse, men det er ikke krypteret.
+**Kommandoer:** `aula-privat install | login [--terminal] | logout | status | beskeder til|fra | uninstall | server`
 
-## For nysgerrige: teknikken
+**Udvikling:** `uv sync` og `uv run pytest`
 
-- **MCP-server** skrevet i Python (`mcp` 2.3). Claude-appen starter den lokalt.
-- **Aula-adgang** gennem biblioteket [`aula`](https://github.com/nickknissen/aula) af Nick Nissen (MIT), version 1.28.1.
-- **Låste versioner:** Alle pakker er låst med hashes i `uv.lock`, så alle får præcis de samme versioner.
+**Status:** Version 1.1. Testene kører med en simuleret MitID, fordi et rigtigt login ikke kan testes automatisk. Meld gerne tilbage, om det virker for dig.
 
-**Værktøjer**
-
-| Navn | Funktion |
-|---|---|
-| `aula_status` | Login, børn og indstillinger |
-| `aula_boern` | Dine børn og deres institution |
-| `aula_dagsoverblik` | `dato` ("i morgen", "fredag", "2026-12-18"), `barn` |
-| `aula_ugeoverblik` | `uge` ("næste uge", "uge 2", "2027-W2"), `barn` |
-| `aula_kalender` | `fra`, `til` (højst 62 dage), `barn` |
-| `aula_opslag` | `antal` (1-30), `barn` |
-| `aula_beskeder` | `antal`, `kun_ulaeste`. Findes kun, hvis beskeder er slået til |
-| `aula_besked_traad` | `thread_id`, `antal`. Findes kun, hvis beskeder er slået til |
-
-**Kommandoer**
-
-```
-aula-privat install     installer eller opdater
-aula-privat login       log ind med MitID
-aula-privat logout      slet dit gemte login
-aula-privat status      vis status
-aula-privat beskeder til|fra
-aula-privat uninstall   fjern det hele
-aula-privat server      MCP-serveren (bruges af Claude-appen)
-```
-
-**Udvikling**
-
-```bash
-uv sync
-uv run pytest
-```
-
-**Status:** Dette er version 1.0. Testene kører med falske Aula-data, fordi et rigtigt MitID-login ikke kan testes automatisk. Windows-krypteringen og `.cmd`-filerne er ikke testet bredt endnu. Meld gerne tilbage, om det virker for dig.
+</details>
 
 ## Licens og tak
 
-MIT-licens, se [LICENSE](LICENSE).
-
-Tak til [Nick Nissen](https://github.com/nickknissen/aula) for `aula`-biblioteket, der gør det tunge arbejde med MitID og Aula. Projektet bygger også på [Model Context Protocol](https://modelcontextprotocol.io).
+MIT, se [LICENSE](LICENSE). Tak til [Nick Nissen](https://github.com/nickknissen/aula) for `aula`-biblioteket, der klarer det tunge arbejde med MitID og Aula.

@@ -45,10 +45,10 @@ class UserFacingError(Exception):
 class NotLoggedInError(UserFacingError):
     def __init__(self) -> None:
         super().__init__(
-            "Du er ikke logget ind på Aula, eller dit login er udløbet. "
-            "Dobbeltklik på 'log-ind.cmd' i mappen "
-            f"{app_home()} (på Mac: kør log-ind.command), log ind med MitID, "
-            "og prøv så igen."
+            "Forælderen er ikke logget ind på Aula, eller loginnet er udløbet. "
+            "Brug værktøjet aula_log_ind: det åbner en MitID-login-side i forælderens browser. "
+            "Bed forælderen følge siden og sige til, når det er gjort, og prøv så igen. "
+            f"(Man kan også logge ind med log-ind i mappen {app_home()}.)"
         )
 
 
@@ -141,7 +141,11 @@ class AulaService:
                     continue
                 raise NotLoggedInError() from None
             except (AulaLoginRequiredError, AulaAuthenticationError):
+                # Måske er der lige logget ind på ny (fx med log-ind): prøv én gang
+                # med det gemte login, før vi beder om et nyt.
                 await self.reset()
+                if attempt == 0:
+                    continue
                 raise NotLoggedInError() from None
             except AulaRateLimitError:
                 raise UserFacingError("Aula beder os vente lidt. Prøv igen om et minut.") from None

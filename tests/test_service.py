@@ -186,7 +186,7 @@ def test_thread_list_skips_sensitive():
 def test_expired_login_gives_clear_message():
     service = AulaService(Settings(mitid_username="test"))
     service._get_client = AsyncMock(side_effect=AulaLoginRequiredError("udløbet", 401))
-    with pytest.raises(UserFacingError, match="log-ind.cmd"):
+    with pytest.raises(UserFacingError, match="aula_log_ind"):
         run(service.boern())
 
 

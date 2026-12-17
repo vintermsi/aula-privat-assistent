@@ -44,11 +44,13 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("install", help="installer eller opdater assistenten")
     p.add_argument("--source", type=Path, help="mappen med programmet (standard: denne)")
     p.add_argument("--yes", action="store_true", help="spørg ikke om noget")
-    p.add_argument("--skip-login", action="store_true", help="spring MitID-login over")
+    p.add_argument("--skip-login", action="store_true", help="spring guiden og MitID-login over")
     p.add_argument("--beskeder", type=_yes_no, help="ja/nej: må assistenten læse beskeder")
     p.add_argument("--mitid-brugernavn", dest="username", help="dit MitID-brugernavn")
+    p.add_argument("--no-browser", action="store_true", help="åbn ikke browseren automatisk")
 
-    sub.add_parser("login", help="log ind på Aula med MitID")
+    p = sub.add_parser("login", help="log ind på Aula med MitID (åbner browseren)")
+    p.add_argument("--terminal", action="store_true", help="vis QR-koden i terminalen i stedet")
     sub.add_parser("logout", help="slet dit gemte Aula-login")
     p = sub.add_parser("uninstall", help="fjern assistenten og dit login")
     p.add_argument("--yes", action="store_true", help="spørg ikke om noget")
@@ -75,9 +77,11 @@ def main(argv: list[str] | None = None) -> int:
             skip_login=args.skip_login,
             beskeder=args.beskeder,
             username=args.username,
+            open_browser=not args.no_browser,
         )
     if args.command == "login":
-        return 0 if login.run_login() else 1
+        ok = login.run_login() if args.terminal else login.run_browser_login()
+        return 0 if ok else 1
     if args.command == "logout":
         removed = login.run_logout()
         print("Dit Aula-login er slettet." if removed else "Du var ikke logget ind.")

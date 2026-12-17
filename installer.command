@@ -10,5 +10,6 @@ if ! command -v uv >/dev/null 2>&1; then
   read -r -p "Tryk Enter for at lukke. " _
   exit 1
 fi
-uv run --frozen --no-dev aula-privat install --source "$(pwd)"
+echo "Starter installationen. Første gang kan der gå et minut, før der sker noget ..."
+uv run --quiet --frozen --no-dev aula-privat install --source "$(pwd)"
 read -r -p "Tryk Enter for at lukke. " _
