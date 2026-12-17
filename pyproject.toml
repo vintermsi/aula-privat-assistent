@@ -1,0 +1,25 @@
+[project]
+name = "aula-privat-assistent"
+version = "1.0.0"
+description = "Din egen Aula-assistent i Claude-appen. Kører på din egen computer, gratis og uden mellemled."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = [
+    "aula==1.28.1",
+    "mcp==2.3.0",
+]
+
+[project.scripts]
+aula-privat = "aula_privat.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "aula_privat"
